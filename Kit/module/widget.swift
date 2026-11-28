@@ -370,6 +370,10 @@ public class SWidget {
     }
 }
 
+public func isInCombinedModules(_ module: String) -> Bool {
+    Store.shared.bool(key: "CombinedModules", defaultValue: false) && Store.shared.bool(key: "\(module)_combined", defaultValue: true)
+}
+
 public class MenuBar {
     public var callback: (() -> Void)? = nil
     public var widgets: [SWidget] = []
@@ -379,7 +383,7 @@ public class MenuBar {
     private var queue: DispatchQueue
     
     private var combinedModules: Bool {
-        Store.shared.bool(key: "CombinedModules", defaultValue: false)
+        isInCombinedModules(self.moduleName)
     }
     
     public var view: MenuBarView = MenuBarView()
@@ -526,7 +530,7 @@ public class MenuBar {
     @objc private func listenForOneView(_ notification: Notification) {
         if notification.userInfo?["module"] as? String == nil {
             self.toggleOneView()
-        } else if let name = notification.userInfo?["module"] as? String, name == self.moduleName, self.active {
+        } else if let name = notification.userInfo?["module"] as? String, name == self.moduleName {
             self.toggleOneView()
         }
     }

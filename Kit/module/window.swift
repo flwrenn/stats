@@ -101,6 +101,7 @@ open class Window: NSStackView {
     
     private var enableControl: NSControl?
     private var oneViewBtn: NSSwitch?
+    private var combinedBtn: NSSwitch?
     
     private let noWidgetsView: EmptyView = EmptyView(msg: localizedString("No available widgets to configure"))
     private let noPopupSettingsView: EmptyView = EmptyView(msg: localizedString("No options to configure for the popup in this module"))
@@ -112,6 +113,10 @@ open class Window: NSStackView {
     private var oneViewState: Bool {
         get { Store.shared.bool(key: "\(self.config.name)_oneView", defaultValue: false) }
         set { Store.shared.set(key: "\(self.config.name)_oneView", value: newValue) }
+    }
+    private var combinedState: Bool {
+        get { Store.shared.bool(key: "\(self.config.name)_combined", defaultValue: true) }
+        set { Store.shared.set(key: "\(self.config.name)_combined", value: newValue) }
     }
     
     private var isPreviewAvailable: Bool
@@ -398,20 +403,29 @@ open class Window: NSStackView {
         self.widgetSettingsContainer?.subviews.forEach{ $0.removeFromSuperview() }
         let list = self.widgets.filter({ $0.isActive && $0.type != .label })
         
+        if self.widgets.contains(where: { $0.isActive }) {
+            var rows: [NSView] = []
+            if self.widgets.filter({ $0.isActive }).count > 1 {
+                let btn = self.switchView(
+                    action: #selector(self.toggleOneView),
+                    state: self.oneViewState
+                )
+                self.oneViewBtn = btn
+                rows.append(PreferencesRow(localizedString("Merge widgets"), component: btn))
+            }
+            let combinedBtn = self.switchView(
+                action: #selector(self.toggleCombined),
+                state: self.combinedState
+            )
+            combinedBtn.isEnabled = Store.shared.bool(key: "CombinedModules", defaultValue: false)
+            self.combinedBtn = combinedBtn
+            rows.append(PreferencesRow(localizedString("Include in combined modules"), component: combinedBtn))
+            self.widgetSettingsContainer?.addArrangedSubview(PreferencesSection(rows))
+        }
+        
         guard !list.isEmpty else {
             self.widgetSettingsContainer?.addArrangedSubview(self.noWidgetsView)
             return
-        }
-        
-        if self.widgets.filter({ $0.isActive }).count > 1 {
-            let btn = self.switchView(
-                action: #selector(self.toggleOneView),
-                state: self.oneViewState
-            )
-            self.oneViewBtn = btn
-            self.widgetSettingsContainer?.addArrangedSubview(PreferencesSection([
-                PreferencesRow(localizedString("Merge widgets"), component: btn)
-            ]))
         }
         
         for i in 0...list.count - 1 {
@@ -457,8 +471,14 @@ open class Window: NSStackView {
         NotificationCenter.default.post(name: .toggleOneView, object: nil, userInfo: ["module": self.config.name])
     }
     
+    @objc private func toggleCombined(_ sender: NSControl) {
+        self.combinedState = controlState(sender)
+        NotificationCenter.default.post(name: .toggleOneView, object: nil, userInfo: ["module": self.config.name])
+    }
+    
     @objc private func listenForOneView(_ notification: Notification) {
         guard notification.userInfo?["module"] == nil else { return }
+        self.combinedBtn?.isEnabled = Store.shared.bool(key: "CombinedModules", defaultValue: false)
         self.oneViewBtn?.isEnabled = !self.globalOneView
         if !self.globalOneView {
             self.oneViewBtn?.state = self.oneViewState ? .on : .off

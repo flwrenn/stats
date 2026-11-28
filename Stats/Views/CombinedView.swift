@@ -30,7 +30,7 @@ internal class CombinedView: NSObject, NSGestureRecognizerDelegate {
     }
     
     private var activeModules: [Module] {
-        modules.filter({ $0.enabled }).sorted(by: { $0.combinedPosition < $1.combinedPosition })
+        modules.filter({ $0.enabled && isInCombinedModules($0.config.name) }).sorted(by: { $0.combinedPosition < $1.combinedPosition })
     }
     
     private var combinedModulesPopup: Bool {
@@ -266,7 +266,12 @@ internal class CombinedView: NSObject, NSGestureRecognizerDelegate {
     }
     
     @objc private func listenForStateChange(_ notification: Notification) {
-        guard notification.userInfo?["module"] == nil else { return }
+        guard notification.userInfo?["module"] == nil else {
+            DispatchQueue.main.async(execute: {
+                self.recalculate()
+            })
+            return
+        }
         
         if self.status {
             self.enable()
@@ -453,6 +458,7 @@ private class Popup: NSStackView, Popup_p {
         self.reinit()
         
         NotificationCenter.default.addObserver(self, selector: #selector(self.reinit), name: .toggleModule, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(self.reinit), name: .toggleOneView, object: nil)
     }
     
     required init?(coder: NSCoder) {
@@ -474,7 +480,7 @@ private class Popup: NSStackView, Popup_p {
     @objc private func reinit() {
         self.subviews.forEach({ $0.removeFromSuperview() })
         
-        let availableModules = modules.filter({ $0.enabled && $0.portal != nil })
+        let availableModules = modules.filter({ $0.enabled && $0.portal != nil && isInCombinedModules($0.config.name) })
         var modulesHeight: CGFloat = 0
         availableModules.forEach { (m: Module) in
             if let p = m.portal {
